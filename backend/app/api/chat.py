@@ -8,6 +8,7 @@ from app.services.member_service import MemberService
 from app.services.session_service import SessionService
 from app.services.payout_service import PayoutService
 from app.services.faq_service import FAQService
+from app.services.llm_intent_service import LLMIntentService
 
 router = APIRouter()
 
@@ -16,7 +17,7 @@ member_service = MemberService()
 session_service = SessionService()
 payout_service = PayoutService()
 faq_service = FAQService()
-
+llm_intent_service = LLMIntentService()
 
 def process_request(
     request: ChatRequest,
@@ -130,6 +131,21 @@ def process_request(
 def chat(request: ChatRequest):
 
     intent = intent_service.detect(
+        request.message
+    )
+
+    return process_request(
+        request,
+        intent
+    )
+
+@router.post(
+    "/chat/llm",
+    response_model=ChatResponse
+)
+def chat_llm(request: ChatRequest):
+
+    intent = llm_intent_service.detect(
         request.message
     )
 
