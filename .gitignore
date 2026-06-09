@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# VS Code
+.vscode/
+
+# Mac
+.DS_Store
+
+# Node
+node_modules/
+
+# Docker
+.env
+
+# Ollama
+ollama/
