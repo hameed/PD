@@ -18,11 +18,20 @@ class IntentService:
         if any(word in text for word in payout_words):
             return "start_payout"
 
-        if (
-            "forsikring" in text
-            or "sundhed" in text
-            or "pension" in text
-        ):
+        faq_words = [
+            "forsikring",
+            "sundhed",
+            "pension",
+            "syg",
+            "sygdom",
+            "dækket",
+            "dækning",
+            "arbejdsevne",
+            "arbejde",
+            "behandling",
+        ]
+
+        if any(word in text for word in faq_words):
             return "faq"
 
         return "unknown"
