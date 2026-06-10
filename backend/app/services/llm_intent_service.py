@@ -13,6 +13,7 @@ Tilladte intents:
 - member_balance
 - start_payout
 - faq
+- request_status
 - unknown
 
 Regler:
@@ -52,6 +53,7 @@ Brugerens besked:
             "member_balance",
             "start_payout",
             "faq",
+            "request_status",
             "unknown",
         }
 

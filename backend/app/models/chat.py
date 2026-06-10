@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from typing import Optional
 
 
 class ChatRequest(BaseModel):
@@ -7,5 +8,8 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
+
     intent: str
     answer: str
+
+    request_id: Optional[str] = None

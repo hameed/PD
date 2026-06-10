@@ -7,6 +7,20 @@ class IntentService:
         if "opsparing" in text:
             return "member_balance"
 
+        status_words = [
+            "status",
+            "min udbetaling",
+            "min anmodning",
+            "status på udbetaling",
+            "status på anmodning",
+        ]
+
+        if any(
+            word in text
+            for word in status_words
+        ):
+            return "request_status"
+        
         payout_words = [
             "udbetaling",
             "udbetalt",
@@ -33,5 +47,5 @@ class IntentService:
 
         if any(word in text for word in faq_words):
             return "faq"
-
+        
         return "unknown"

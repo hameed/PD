@@ -10,6 +10,9 @@ from app.services.payout_service import PayoutService
 from app.services.faq_service import FAQService
 from app.services.llm_intent_service import LLMIntentService
 from app.services.rag_service import RagService
+from app.services.request_processor_service import RequestProcessorService
+from app.services.payout_request_service import PayoutRequestService
+from app.services.mitid_service import MitIDService
 
 router = APIRouter()
 
@@ -21,15 +24,22 @@ faq_service = FAQService()
 llm_intent_service = LLMIntentService()
 rag_service = RagService()
 
+payout_request_service = PayoutRequestService()
+mitid_service = MitIDService()
+
+request_processor_service = RequestProcessorService(
+    payout_request_service=payout_request_service,
+    payout_service=payout_service,
+)
+
+
 def process_request(
     request: ChatRequest,
     intent: str
 ) -> ChatResponse:
 
-    pending_action = (
-        session_service.get_pending_action(
-            request.user_id
-        )
+    pending_action = session_service.get_pending_action(
+        request.user_id
     )
 
     message = request.message.lower()
@@ -38,9 +48,17 @@ def process_request(
 
         if message in ["ja", "yes"]:
 
-            result = (
-                payout_service.start_payout(
+            payout_request = (
+                payout_request_service
+                .create_request(
                     request.user_id
+                )
+            )
+
+            authorization = (
+                mitid_service
+                .create_authorization(
+                    payout_request["request_id"]
                 )
             )
 
@@ -49,11 +67,16 @@ def process_request(
             )
 
             return ChatResponse(
-                intent="start_payout_confirmed",
+                intent="payout_request_created",
+            
+                request_id=
+                    payout_request["request_id"],
+            
                 answer=(
-                    "Udbetalingen er "
-                    f"igangsat. Reference: "
-                    f"{result['reference']}"
+                    "Der er oprettet en anmodning "
+                    "om udbetaling. "
+                    "Godkend venligst via MitID: "
+                    f"{authorization['approval_url']}"
                 )
             )
 
@@ -70,11 +93,8 @@ def process_request(
 
     if intent == "member_balance":
 
-        member = (
-            member_service
-            .get_member_balance(
-                request.user_id
-            )
+        member = member_service.get_member_balance(
+            request.user_id
         )
 
         return ChatResponse(
@@ -83,6 +103,49 @@ def process_request(
                 f"Din opsparing er "
                 f"{member['balance']} kr."
             )
+        )
+    
+    if intent == "request_status":
+
+        requests = (
+            payout_request_service
+            .get_requests_for_user(
+                request.user_id
+            )
+        )
+    
+        if not requests:
+    
+            return ChatResponse(
+                intent=intent,
+                answer=(
+                    "Du har ingen aktive "
+                    "anmodninger."
+                )
+            )
+    
+        latest = requests[-1]
+    
+        answer = (
+            f"Request ID: "
+            f"{latest['request_id']}. "
+            f"Status: "
+            f"{latest['status']}."
+        )
+    
+        if (
+            latest.get("reference")
+        ):
+    
+            answer += (
+                f" Reference: "
+                f"{latest['reference']}."
+            )
+    
+        return ChatResponse(
+            intent=intent,
+            request_id=latest["request_id"],
+            answer=answer
         )
 
     if intent == "start_payout":
@@ -95,11 +158,9 @@ def process_request(
         return ChatResponse(
             intent=intent,
             answer=(
-                "Vil du bekræfte "
-                "at du ønsker "
-                "at starte en "
-                "udbetaling? "
-                "(ja/nej)"
+                "Vil du bekræfte, at du ønsker "
+                "at oprette en anmodning om "
+                "udbetaling? (ja/nej)"
             )
         )
 
@@ -141,6 +202,7 @@ def chat(request: ChatRequest):
         intent
     )
 
+
 @router.post(
     "/chat/llm",
     response_model=ChatResponse
@@ -155,6 +217,7 @@ def chat_llm(request: ChatRequest):
         request,
         intent
     )
+
 
 @router.post(
     "/chat/rag",
@@ -184,4 +247,26 @@ def chat_rag(request: ChatRequest):
     return process_request(
         request,
         intent
+    )
+
+
+@router.post(
+    "/mitid/approve/{request_id}"
+)
+def approve_request(
+    request_id: str
+):
+
+    mitid_result = mitid_service.approve(
+        request_id
+    )
+
+    if mitid_result["status"] != "approved":
+        return {
+            "request_id": request_id,
+            "status": "not_approved"
+        }
+
+    return request_processor_service.process(
+        request_id
     )
