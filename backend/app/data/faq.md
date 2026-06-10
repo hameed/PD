@@ -16,7 +16,9 @@ Livsforsikring kan give en udbetaling til dine nærmeste, hvis du dør, inden du
 
 Hvis et medlem rammes af kritisk sygdom, kan der være mulighed for udbetaling efter gældende regler.
 
-Kritisk sygdom kan for eksempel være alvorlige sygdomsforløb, hvor medlemmet har behov for økonomisk støtte.
+Kritisk sygdom kan for eksempel omfatte visse former for kræft og andre alvorlige sygdomsforløb.
+
+Medlemmer kan have mulighed for økonomisk støtte afhængigt af de gældende regler og betingelser.
 
 # Tab af erhvervsevne
 

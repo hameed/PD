@@ -9,6 +9,7 @@ from app.services.session_service import SessionService
 from app.services.payout_service import PayoutService
 from app.services.faq_service import FAQService
 from app.services.llm_intent_service import LLMIntentService
+from app.services.rag_service import RagService
 
 router = APIRouter()
 
@@ -18,6 +19,7 @@ session_service = SessionService()
 payout_service = PayoutService()
 faq_service = FAQService()
 llm_intent_service = LLMIntentService()
+rag_service = RagService()
 
 def process_request(
     request: ChatRequest,
@@ -148,6 +150,36 @@ def chat_llm(request: ChatRequest):
     intent = llm_intent_service.detect(
         request.message
     )
+
+    return process_request(
+        request,
+        intent
+    )
+
+@router.post(
+    "/chat/rag",
+    response_model=ChatResponse
+)
+def chat_rag(request: ChatRequest):
+
+    intent = llm_intent_service.detect(
+        request.message
+    )
+
+    if intent == "faq" or intent == "unknown":
+
+        answer = rag_service.search(
+            request.message
+        )
+
+        if (
+            answer
+            != "Jeg fandt ikke et relevant svar i vidensgrundlaget."
+        ):
+            return ChatResponse(
+                intent="faq",
+                answer=answer
+            )
 
     return process_request(
         request,
