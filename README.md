@@ -1,174 +1,212 @@
-Det giver god mening. Hvis du sender den til PensionDanmark, er det faktisk naturligt at have dansk først og engelsk bagefter.
+Jeg ville erstatte hele sektionen med følgende, fordi den afspejler de seneste erkendelser om authentication, authorization og adskillelsen mellem read- og write-flows:
 
-Jeg ville skrive den danske del sådan:
+Arkitektur
 
-# PensionDanmark Chatbot PoC
-Et lille proof-of-concept for en medlemsvendt chatbot.
-Formålet er at demonstrere en arkitektur, hvor generel viden, personlige medlemsoplysninger og kritiske handlinger håndteres adskilt for at sikre sikkerhed, gennemsigtighed og kontrol.
-PoC'en demonstrerer tre centrale scenarier:
-1. Besvarelse af generelle spørgsmål baseret på vidensmateriale
-2. Besvarelse af personlige spørgsmål baseret på medlemsdata
-3. Udførelse af handlinger på vegne af medlemmet efter eksplicit bekræftelse
-## Arkitektur
-```text
+PoC’en adskiller tre typer forespørgsler:
+
+Type	Eksempel	Krav
+FAQ / generel viden	“Hvilke forsikringer tilbyder PensionDanmark?”	Open access
+Medlemsdata	“Hvor stor er min opsparing?”	Authentication + authorization
+Kritisk handling	“Jeg vil have min pension udbetalt”	Authentication + authorization + MitID
+
+Komponentdiagram
+
+┌─────────────────────────────────────────┐
+│                 Bruger                  │
+└───────────────────┬─────────────────────┘
+                    │
+                    v
+┌─────────────────────────────────────────┐
+│           Conversation API              │
+│        /chat /chat/llm /chat/rag        │
+└───────────────────┬─────────────────────┘
+                    │
+                    v
+┌─────────────────────────────────────────┐
+│             Intent Routing              │
+└───────┬───────────────────┬─────────────┘
+        │                   │
+        │                   │
+        v                   v
+  Read Flow            Write Flow
+        │                   │
+        │                   v
+        │         ┌─────────────────────┐
+        │         │ PayoutRequestService│
+        │         └──────────┬──────────┘
+        │                    │
+        │                    v
+        │         ┌─────────────────────┐
+        │         │     MitID Stub      │
+        │         └──────────┬──────────┘
+        │                    │
+        │                    v
+        │         ┌─────────────────────┐
+        │         │ RequestProcessor    │
+        │         └──────────┬──────────┘
+        │                    │
+        │                    v
+        │         ┌─────────────────────┐
+        │         │   PayoutService     │
+        │         └─────────────────────┘
+        │
+        │
+        ├───────────────┐
+        │               │
+        v               v
+┌──────────────┐   ┌─────────────────────┐
+│ MemberService│   │ FAQ / RAG Services  │
+└──────────────┘   └─────────────────────┘
+
+Brugerinteraktioner
+
+                    Bruger
+                       │
+        ┌──────────────┼──────────────┐
+        │              │              │
+        v              v              v
+      FAQ        Medlemsdata     Handling
+        │              │              │
+        v              v              v
+   Open Access    Login kræves   Login kræves
+                       │              │
+                       │              v
+                       │         MitID kræves
+                       │
+                       v
+                     Svar
+
+Dataflows
+
+FAQ
+
+Bruger
+  ↓
+Conversation API
+  ↓
+Intent Routing
+  ↓
+FAQ / RAG
+  ↓
+Svar
+
+Ingen medlemsdata behandles.
+
+Medlemsdata
+
+Bruger
+  ↓
+Authentication
+  ↓
+Conversation API
+  ↓
+Intent Routing
+  ↓
+Authorization
+  ↓
+MemberService
+  ↓
+Svar
+
+I denne PoC sendes user_id i requesten.
+
+I en produktionsløsning bør brugeridentiteten komme fra den autentificerede session og ikke fra klientens payload.
+
+Kritisk handling
+
+Bruger
+  ↓
+Conversation API
+  ↓
+Intent Routing
+  ↓
+Bekræftelse
+  ↓
+PayoutRequestService
+  ↓
+MitID
+  ↓
+RequestProcessor
+  ↓
+PayoutService
+  ↓
+Status / reference
+
+Udbetalingsflow
+
 Bruger
   |
+  | "Jeg vil have min pension udbetalt"
   v
 Conversation API
   |
-  +--> FAQ / Videnslag
+  | Intent: start_payout
+  v
+Bruger
   |
-  +--> Intent Router
-            |
-            +--> MemberService
-            |
-            +--> Pending Action
-                      |
-                      v
-                Bekræftelse
-                      |
-                      v
-                PayoutService
-
-Designprincip
-
-Chatbotten hjælper med at forstå brugerens hensigt, men forretningslogikken ligger i dedikerede services.
-
-Kritiske handlinger udføres aldrig direkte af chatbotten og kræver eksplicit bekræftelse fra brugeren.
-
-Start systemet
-
-docker-compose up -d --build
-
-Test: Personlige oplysninger
-
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "Hvor stor er min opsparing?"
-      }'
-
-Test: Kritisk handling
-
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "Jeg vil gerne have min pension udbetalt"
-      }'
-
-Bekræft handlingen:
-
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "ja"
-      }'
-
-Test: Generelle spørgsmål
-
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "Hvilke forsikringer tilbyder PensionDanmark?"
-      }'
-
-Formål
-
-Denne PoC demonstrerer, hvordan en chatbot til pensions- og forsikringsområdet kan kombinere naturlig dialog med kontrolleret adgang til medlemsdata og forretningskritiske handlinger.
-
-------------------------------------------------
-
-English version
-
-Her er en kort README.md, der passer til projektet:
-
-# PensionDanmark Chatbot PoC
-A small proof-of-concept for a member-facing AI chatbot architecture.
-The goal is to demonstrate a safe separation between:
-1. General knowledge
-2. Personal member data
-3. Critical member actions
-The PoC intentionally avoids letting the conversational layer execute critical business actions directly.
-## Architecture
-```text
-User
-  |
+  | "ja"
   v
 Conversation API
   |
-  +--> FAQ / Knowledge Layer
+  v
+PayoutRequestService
   |
-  +--> Intent Router
-            |
-            +--> MemberService
-            |
-            +--> Pending Action
-                      |
-                      v
-                Confirmation
-                      |
-                      v
-                PayoutService
+  | Opretter REQ-1
+  v
+MitID Stub
+  |
+  | Godkender REQ-1
+  v
+RequestProcessor
+  |
+  | Finder godkendt request
+  v
+PayoutService
+  |
+  | Udfører udbetaling
+  v
+Status = completed
+Reference = PAYOUT-12345
 
-Design Principle
+Designprincipper
 
-The chatbot may help interpret user intent, but business logic remains in dedicated services.
+Separation of Concerns
 
-Critical actions require explicit confirmation before execution.
+Chatbotten fortolker brugerens hensigt.
 
-Run
+Forretningslogikken ligger i dedikerede services.
 
-docker-compose up -d --build
+Read vs Write Separation
 
-Test: Personal Data
+Read-operationer kan returnere information.
 
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "Hvor stor er min opsparing?"
-      }'
+Write-operationer må ikke udføres direkte af chatbotten.
 
-Test: Critical Action
+Authentication vs Authorization
 
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "Jeg vil gerne have min pension udbetalt"
-      }'
+Autentifikation identificerer medlemmet.
 
-Then confirm:
+Autorisation afgør hvilke data og handlinger medlemmet har adgang til.
 
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "ja"
-      }'
+Controlled Execution
 
-Test: General FAQ
+Kritiske handlinger udføres aldrig direkte af den konversationelle komponent.
 
-curl -X POST \
-  "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-        "user_id": "123",
-        "message": "Hvilke forsikringer tilbyder PensionDanmark?"
-      }'
+Alle handlinger går gennem et request-flow med efterfølgende autorisation og behandling.
 
-Purpose
+Arkitekturprincip
 
-This PoC demonstrates how a chatbot for pension and insurance services can combine conversational interaction with controlled access to sensitive data and business-critical actions.
+Chatbotten forstår brugerens hensigt.
+Sikkerhedsmodellen afgør,
+hvad chatbotten må gøre.
+Forretningsservices udfører handlingen.
 
+FAQ
+↓
+Open Access
+Member Data
+↓
+Authentication + Authorization
+Write Action
+↓
+Authentication + Authorization + MitID
