@@ -4,59 +4,59 @@ Arkitektur
 
 PoC’en adskiller tre typer forespørgsler:
 
-Type	Eksempel	Krav
-FAQ / generel viden	“Hvilke forsikringer tilbyder PensionDanmark?”	Open access
-Medlemsdata	“Hvor stor er min opsparing?”	Authentication + authorization
-Kritisk handling	“Jeg vil have min pension udbetalt”	Authentication + authorization + MitID
+Type Eksempel Krav
+FAQ / generel viden “Hvilke forsikringer tilbyder PensionDanmark?” Open access
+Medlemsdata “Hvor stor er min opsparing?” Authentication + authorization
+Kritisk handling “Jeg vil have min pension udbetalt” Authentication + authorization + MitID
 
 Komponentdiagram
 
 ┌─────────────────────────────────────────┐
-│                 Bruger                  │
+│ Bruger │
 └───────────────────┬─────────────────────┘
-                    │
-                    v
+│
+v
 ┌─────────────────────────────────────────┐
-│           Conversation API              │
-│        /chat /chat/llm /chat/rag        │
+│ Conversation API │
+│ /chat /chat/llm /chat/rag │
 └───────────────────┬─────────────────────┘
-                    │
-                    v
+│
+v
 ┌─────────────────────────────────────────┐
-│             Intent Routing              │
+│ Intent Routing │
 └───────┬───────────────────┬─────────────┘
-        │                   │
-        │                   │
-        v                   v
-  Read Flow            Write Flow
-        │                   │
-        │                   v
-        │         ┌─────────────────────┐
-        │         │ PayoutRequestService│
-        │         └──────────┬──────────┘
-        │                    │
-        │                    v
-        │         ┌─────────────────────┐
-        │         │     MitID Stub      │
-        │         └──────────┬──────────┘
-        │                    │
-        │                    v
-        │         ┌─────────────────────┐
-        │         │ RequestProcessor    │
-        │         └──────────┬──────────┘
-        │                    │
-        │                    v
-        │         ┌─────────────────────┐
-        │         │   PayoutService     │
-        │         └─────────────────────┘
-        │
-        │
-        ├───────────────┐
-        │               │
-        v               v
-┌──────────────┐   ┌─────────────────────┐
-│ MemberService│   │ FAQ / RAG Services  │
-└──────────────┘   └─────────────────────┘
+│ │
+│ │
+v v
+Read Flow Write Flow
+│ │
+│ v
+│ ┌─────────────────────┐
+│ │ PayoutRequestService│
+│ └──────────┬──────────┘
+│ │
+│ v
+│ ┌─────────────────────┐
+│ │ MitID Stub │
+│ └──────────┬──────────┘
+│ │
+│ v
+│ ┌─────────────────────┐
+│ │ RequestProcessor │
+│ └──────────┬──────────┘
+│ │
+│ v
+│ ┌─────────────────────┐
+│ │ PayoutService │
+│ └─────────────────────┘
+│
+│
+├───────────────┐
+│ │
+v v
+┌──────────────┐ ┌─────────────────────┐
+│ MemberService│ │ FAQ / RAG Services │
+└──────────────┘ └─────────────────────┘
 
 Brugerinteraktioner
 
@@ -68,26 +68,27 @@ Brugerinteraktioner
       FAQ        Medlemsdata     Handling
         │              │              │
         v              v              v
-   Open Access    Login kræves   Login kræves
-                       │              │
-                       │              v
-                       │         MitID kræves
-                       │
-                       v
-                     Svar
+
+Open Access Login kræves Login kræves
+│ │
+│ v
+│ MitID kræves
+│
+v
+Svar
 
 Dataflows
 
 FAQ
 
 Bruger
-  ↓
+↓
 Conversation API
-  ↓
+↓
 Intent Routing
-  ↓
+↓
 FAQ / RAG
-  ↓
+↓
 Svar
 
 Ingen medlemsdata behandles.
@@ -95,17 +96,17 @@ Ingen medlemsdata behandles.
 Medlemsdata
 
 Bruger
-  ↓
+↓
 Authentication
-  ↓
+↓
 Conversation API
-  ↓
+↓
 Intent Routing
-  ↓
+↓
 Authorization
-  ↓
+↓
 MemberService
-  ↓
+↓
 Svar
 
 I denne PoC sendes user_id i requesten.
@@ -115,56 +116,56 @@ I en produktionsløsning bør brugeridentiteten komme fra den autentificerede se
 Kritisk handling
 
 Bruger
-  ↓
+↓
 Conversation API
-  ↓
+↓
 Intent Routing
-  ↓
+↓
 Bekræftelse
-  ↓
+↓
 PayoutRequestService
-  ↓
+↓
 MitID
-  ↓
+↓
 RequestProcessor
-  ↓
+↓
 PayoutService
-  ↓
+↓
 Status / reference
 
 Udbetalingsflow
 
 Bruger
-  |
-  | "Jeg vil have min pension udbetalt"
-  v
+|
+| "Jeg vil have min pension udbetalt"
+v
 Conversation API
-  |
-  | Intent: start_payout
-  v
+|
+| Intent: start_payout
+v
 Bruger
-  |
-  | "ja"
-  v
+|
+| "ja"
+v
 Conversation API
-  |
-  v
+|
+v
 PayoutRequestService
-  |
-  | Opretter REQ-1
-  v
+|
+| Opretter REQ-1
+v
 MitID Stub
-  |
-  | Godkender REQ-1
-  v
+|
+| Godkender REQ-1
+v
 RequestProcessor
-  |
-  | Finder godkendt request
-  v
+|
+| Finder godkendt request
+v
 PayoutService
-  |
-  | Udfører udbetaling
-  v
+|
+| Udfører udbetaling
+v
 Status = completed
 Reference = PAYOUT-12345
 
@@ -210,3 +211,7 @@ Authentication + Authorization
 Write Action
 ↓
 Authentication + Authorization + MitID
+
+End-note
+
+På nuværende tidspunkt har jeg ikke lagt login ind for medlemsdata, så handlinger der indeholder både login og MitID fungerer som PoC.
