@@ -1,5 +1,3 @@
-Jeg ville erstatte hele sektionen med følgende, fordi den afspejler de seneste erkendelser om authentication, authorization og adskillelsen mellem read- og write-flows:
-
 Arkitektur
 
 PoC’en adskiller tre typer forespørgsler:
